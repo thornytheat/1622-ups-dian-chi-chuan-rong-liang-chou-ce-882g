@@ -18,6 +18,10 @@ class Request:
     reason: str
     details: tuple[str, ...]
     next_step: str
+    # 校准后的精确档位；None 表示不参与档内重排。
+    tier: float | None = None
+    # 回放确认的档内排法给出的比较值；越小越靠前。
+    tier_key: float | None = None
 
 
 @dataclass(frozen=True)

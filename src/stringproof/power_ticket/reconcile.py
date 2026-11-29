@@ -57,6 +57,8 @@ def export_table(body):
         "cohort",
         "calendar_day",
         "tick",
+        "tier",
+        "tier_key",
         "estimate",
         "priority",
         "units",

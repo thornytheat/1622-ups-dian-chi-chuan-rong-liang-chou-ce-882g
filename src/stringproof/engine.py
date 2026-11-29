@@ -11,6 +11,7 @@ from .discharge_signature.service import (
     trace,
 )
 from .capacity_discriminant.service import fit, forecast_card
+from .bank_validation.ordering import build_tier_order, tier_projector
 from .bank_validation.service import backcheck, score_card, split
 from .rack_covariates.service import decide, readiness, review, shift_alerts
 from .redundancy_window.service import (
@@ -41,6 +42,10 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
     history = [encode(row, bank) for row in training_snapshot.observations]
     model = fit(history, known_labels(training_snapshot, bounds.train_before - 1))
     assessment = backcheck(signals, intake, bounds, model)
+    tier_evidence, tier_policy = build_tier_order(
+        signals, intake, model, assessment, bounds, as_of=as_of
+    )
+    tier_order = tier_projector(tier_policy, model)
     # 候选只用在快照日已入账的单据，候选结果标签不参与得分。
     ready = [
         item for item in signals if bounds.validate_before <= item.record.day <= as_of
@@ -90,7 +95,7 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
                 signal, bank, ("drop_mv", "reserve_pct")
             ),
         }
-    result = allocate(decisions, capacity, as_of)
+    result = allocate(decisions, capacity, as_of, tier_order)
     return compile_delivery(
         snapshot=as_of,
         plan=result,
@@ -108,4 +113,5 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
             "capacity_review": review_capacity(result),
         },
         details=details,
+        tier_order=tier_evidence,
     )

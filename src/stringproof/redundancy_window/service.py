@@ -17,7 +17,7 @@ def quota(value: int) -> int:
     return value
 
 
-def allocate(pairs, capacity: int, snapshot=None) -> Allocation:
+def allocate(pairs, capacity: int, snapshot=None, tier_order=None) -> Allocation:
     return allocate_requests(
         [
             project_request(
@@ -26,6 +26,7 @@ def allocate(pairs, capacity: int, snapshot=None) -> Allocation:
                 snapshot + 1 + (card.signal.record.day - snapshot + 11) // 3
                 if snapshot is not None
                 else None,
+                tier_order,
             )
             for card, gate in pairs
         ],
@@ -33,20 +34,51 @@ def allocate(pairs, capacity: int, snapshot=None) -> Allocation:
     )
 
 
+def _queue_key(row):
+    return (-row.priority, -row.estimate, row.calendar_day, row.tick, row.case_id)
+
+
+def order_requests(requests):
+    """原队列顺序，然后把相邻的同段同档单据按回放采用的档内排法重排。
+
+    只动原队列里相邻的、同供电段且同精确档位的单据；收益或档位不同的单据
+    不会因此跨过彼此，不同档绝不会被并到一起。
+    """
+    ordered = sorted(requests, key=_queue_key)
+    runs = []
+    for row in ordered:
+        placed = False
+        if runs:
+            last = runs[-1]
+            if (
+                row.tier is not None
+                and row.tier_key is not None
+                and last
+                and all(
+                    item.cohort == row.cohort
+                    and item.tier is not None
+                    and item.tier == row.tier
+                    and item.tier_key is not None
+                    for item in last
+                )
+            ):
+                last.append(row)
+                placed = True
+        if not placed:
+            runs.append([row])
+    output = []
+    for run in runs:
+        if len(run) > 1:
+            run.sort(key=lambda row: (row.tier_key, *_queue_key(row)))
+        output.extend(run)
+    return output
+
+
 def allocate_requests(requests, capacity: int) -> Allocation:
     capacity = quota(capacity)
     if len({row.case_id for row in requests}) != len(requests):
         raise ValueError("分派队列存在重复单据")
-    ordered = sorted(
-        requests,
-        key=lambda row: (
-            -row.priority,
-            -row.estimate,
-            row.calendar_day,
-            row.tick,
-            row.case_id,
-        ),
-    )
+    ordered = order_requests(requests)
     candidates = [row for row in ordered if row.status == "candidate"]
     issued, decisions = reservations(candidates, capacity, resource_limit(capacity))
     rows = []

@@ -8,7 +8,16 @@ from .roster import build_schedule, handover_notes
 
 
 def compile_delivery(
-    *, snapshot, plan, intake, assessment, drift, model, signals, details
+    *,
+    snapshot,
+    plan,
+    intake,
+    assessment,
+    drift,
+    model,
+    signals,
+    details,
+    tier_order=None,
 ):
     verify(plan)
     states, causes, groups = counts(plan)
@@ -58,6 +67,7 @@ def compile_delivery(
             "groups": {key: asdict(value) for key, value in drift.groups.items()},
         },
         "signal_ranges": signals,
+        "tier_order": tier_order,
         "row_evidence": details,
         "decisions": [asdict(item) for item in plan.decisions],
     }
@@ -76,7 +86,7 @@ def evidence(report: dict, step: str):
         "ingestion": report["intake"],
         "features": report["signal_ranges"],
         "model": report["model"],
-        "replay": report["evaluation"],
+        "replay": {**report["evaluation"], "tier_order": report.get("tier_order")},
         "shift": report["drift"],
         "resources": {"used": report["resource"], "summary": report["summary"]},
     }[step]

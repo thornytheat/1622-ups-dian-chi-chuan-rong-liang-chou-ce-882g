@@ -28,3 +28,6 @@
 | TRAP-44 | 稀疏或常量参考出现越界值时拦住自动分派 | `src/stringproof/rack_covariates/service.py` | `tests/test_rack_covariates.py::test_constant_distribution_detects_outside` |
 | TRAP-53 | 同批重排仍得到相同证据和决策 | `src/stringproof/power_ticket/service.py` | `tests/test_power_ticket.py::test_report_is_permutation_invariant` |
 | TRAP-54 | 单笔推理与合并调用的结果一致 | `src/stringproof/capacity_discriminant/service.py` | `tests/test_capacity_discriminant.py::test_score_is_batch_invariant` |
+| TRAP-61 | 同档排法只由独立回放决定；挑排法的回执不进回放，封账后的回执留到下一班 | `src/stringproof/bank_validation/ordering.py` | `tests/test_tier_ordering.py::test_plan_exposes_separate_selection_and_sealed_replay_evidence` |
+| TRAP-62 | 回放凑不出同档一弱一正常或比例未严格提升时沿用原顺序 | `src/stringproof/bank_validation/ordering.py` | `tests/test_tier_ordering.py::test_replay_share_must_strictly_beat_original_order` |
+| TRAP-63 | 只调相邻的同段同档单据，舍入误差不会把不同档并到一起 | `src/stringproof/redundancy_window/service.py` | `tests/test_tier_ordering.py::test_exact_tiers_are_never_rounded_together` |

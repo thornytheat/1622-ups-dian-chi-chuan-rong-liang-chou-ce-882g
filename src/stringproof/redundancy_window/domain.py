@@ -4,7 +4,11 @@ from ..settings import ACTION_LABEL, FIELD_BOUNDS
 from .contracts import Request
 
 
-def project_request(card, gate, calendar_day=None) -> Request:
+def priority_score(score: float, current_pct: float) -> float:
+    return max(0, score - 0.19) * (1.7 + current_pct / 100)
+
+
+def project_request(card, gate, calendar_day=None, tier_order=None) -> Request:
     record = card.signal.record
     values = {
         key: record.reported[key]
@@ -18,7 +22,7 @@ def project_request(card, gate, calendar_day=None) -> Request:
     dual_path = values["dual_path"]
     score = card.estimate if gate.allowed else card.prior
     blocked = dual_path < 1 or reserve_pct < 35
-    priority = max(0, score - 0.19) * (1.7 + current_pct / 100)
+    priority = priority_score(score, current_pct)
     units = 1 + int(years > 6) + int(reserve_pct < 50)
     status = "candidate"
     reason = "RULE_ELIGIBLE"
@@ -33,6 +37,11 @@ def project_request(card, gate, calendar_day=None) -> Request:
         status, reason, details = "monitor", "BELOW_ACTION", ("预计收益未达到处置阈值",)
     if status == "candidate" and record.clock + units > 96:
         status, reason, details = "held", "CROSS_SHIFT", ("作业跨过本班日边界",)
+    tier, tier_key = (None, None)
+    if tier_order is not None:
+        estimate, key = tier_order(card)
+        # 档位保留校准后的精确分数，不四舍五入，避免把不同档并到一起。
+        tier, tier_key = estimate, key
     return Request(
         record.case_id,
         record.group,
@@ -49,6 +58,8 @@ def project_request(card, gate, calendar_day=None) -> Request:
         reason,
         details,
         ACTION_LABEL,
+        tier,
+        tier_key,
     )
 
 
